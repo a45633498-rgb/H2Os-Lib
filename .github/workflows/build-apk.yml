@@ -14,7 +14,29 @@ jobs:
           if [ -f h2os_bundle.zip ]; then
             unzip -o h2os_bundle.zip
           fi
+          python3 - <<'EOF'
+          from pathlib import Path
+          import re
 
+          spec = Path("buildozer.spec")
+          if spec.exists():
+              text = spec.read_text(encoding="utf-8")
+              replacements = {
+                  r"^#?\s*android\.api\s*=.*": "android.api = 34",
+                  r"^#?\s*android\.minapi\s*=.*": "android.minapi = 21",
+                  r"^#?\s*android\.ndk\s*=.*": "android.ndk = 25b",
+                  r"^#?\s*android\.accept_sdk_license\s*=.*": "android.accept_sdk_license = True",
+              }
+              for pattern, value in replacements.items():
+                  if re.search(pattern, text, flags=re.M):
+                      text = re.sub(pattern, value, text, flags=re.M)
+                  else:
+                      text += f"\n{value}\n"
+              text = re.sub(r"^(\s*android\.build_tools_version\s*=.*)$", r"# \1", text, flags=re.M)
+              spec.write_text(text, encoding="utf-8")
+          EOF
+
+          
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -35,7 +57,6 @@ jobs:
           JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
         run: |
           buildozer android debug
-
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
